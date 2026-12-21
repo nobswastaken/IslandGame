@@ -3,11 +3,15 @@ package com.example.islandgame.screens
 import android.app.Activity
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -68,9 +72,11 @@ import com.example.islandgame.ads.RewardedAdManager
 import com.example.islandgame.repository.KeyRepo
 import com.example.islandgame.sounds.MusicManager
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.abs
+import kotlin.math.sin
 
 @Composable
 fun GameScreen(
@@ -99,6 +105,22 @@ fun GameScreen(
     var showConfetti by remember { mutableStateOf(false) }
     var processedKeys by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
+
+    val idleTransition = rememberInfiniteTransition(
+        label = "gemIdleAnimation"
+    )
+
+    val idlePhase by idleTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 6.2831855f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = 2200,
+                easing = LinearEasing
+            )
+        ),
+        label = "gemIdlePhase"
+    )
 
 
     LaunchedEffect(engine.collectedKeys) {
@@ -394,21 +416,33 @@ fun GameScreen(
                         val isMatched =
                             position in engine.matchedGems
 
+                        val idleWave = sin(
+                            idlePhase + (row * 0.75f) + (col * 0.55f)
+                        )
+
+                        val idleRotation = idleWave * 1.2f
+
+                        val idleScaleX = 1f + (idleWave * 0.012f)
+                        val idleScaleY = 1f - (idleWave * 0.012f)
+
                         val matchScale by animateFloatAsState(
-                            targetValue = if(isMatched) 0.2f else 1f,
+                            targetValue = if (isMatched) 0f else 1f,
                             animationSpec = keyframes {
-                                durationMillis = 200
+                                durationMillis = 300
+
                                 1f at 0
-                                1.4f at 100
-                                0.2f at 250
+                                1.25f at 100 using FastOutSlowInEasing
+                                1.1f at 150 using FastOutSlowInEasing
+                                0f at 300 using FastOutSlowInEasing
                             },
                             label = "matchScale"
                         )
 
                         val matchAlpha by animateFloatAsState(
-                            targetValue = if (isMatched && (!engine.usedBomb || bombFadeOut)) 0f else 1f,
+                            targetValue = if (isMatched) 0f else 1f,
                             animationSpec = tween(
-                                durationMillis = 250
+                                durationMillis = 300,
+                                easing = FastOutSlowInEasing
                             ),
                             label = "matchAlpha"
                         )
@@ -427,6 +461,11 @@ fun GameScreen(
                                 .padding(4.dp)
                                 .alpha(matchAlpha)
                                 .scale(matchScale)
+                                .graphicsLayer {
+                                    rotationZ = idleRotation
+                                    scaleX = idleScaleX
+                                    scaleY = idleScaleY
+                                }
                                 .border(
                                     width = if (isSelected) 2.dp else 0.dp,
                                     color = if (isSelected)

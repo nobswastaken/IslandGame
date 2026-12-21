@@ -40,6 +40,9 @@ class GamePlay(
     var isLevelCompleted by mutableStateOf(false)
         private set
 
+    var isLevelFailed by mutableStateOf(false)
+        private set
+
     var isAnimating by mutableStateOf(false)
         private set
 
@@ -105,6 +108,17 @@ class GamePlay(
         }
     )
         private set
+
+    private fun checkLevelFailed() {
+        if (
+            movesLeft <= 0 &&
+            !isLevelCompleted &&
+            targetCount < targetRequired
+        ) {
+            isLevelFailed = true
+            println("LEVEL FAILED")
+        }
+    }
 
     private fun generateBoard(): List<List<Gems>> {
         val board = MutableList(rows) {
@@ -306,7 +320,7 @@ class GamePlay(
     }
 
     suspend fun useBomb(row: Int, col: Int) {
-        if (isAnimating) return
+        if (isAnimating || isLevelFailed) return
 
         isAnimating = true
 
@@ -357,11 +371,13 @@ class GamePlay(
             isLevelCompleted = true
         }
 
+        checkLevelFailed()
+
         isAnimating = false
     }
 
     suspend fun useDiamond(targetRow: Int, targetCol: Int){
-        if (isAnimating || usedDiamond) return
+        if (isAnimating || usedDiamond || isLevelFailed) return
 
         val diamond = diamondPosition ?: return
 
@@ -430,13 +446,14 @@ class GamePlay(
         if (targetCount >= targetRequired) {
             isLevelCompleted = true
         }
+        checkLevelFailed()
 
         isAnimating = false
 
     }
 
     suspend fun usePotion(row: Int, col: Int){
-        if (isAnimating || usedPotion) return
+        if (isAnimating || usedPotion || isLevelFailed) return
 
         val potion = potionPosition ?: return
 
@@ -487,6 +504,7 @@ class GamePlay(
             isLevelCompleted = true
         }
 
+        checkLevelFailed()
         isAnimating = false
 
     }
@@ -530,7 +548,7 @@ class GamePlay(
         toRow: Int,
         toCol: Int
     ) {
-        if (isAnimating || movesLeft <= 0 || isLevelCompleted) return
+        if (isAnimating || movesLeft <= 0 || isLevelCompleted || isLevelFailed) return
 
         // Swiping is only for normal gem swaps.
         // Booster targeting will continue to use taps.
@@ -542,7 +560,6 @@ class GamePlay(
         if (!isAdjacent(firstGem, secondGem)) return
 
         selectedGem = null
-        movesLeft--
 
         swappingGems = Pair(firstGem, secondGem)
 
@@ -550,7 +567,7 @@ class GamePlay(
     }
 
     suspend fun selectGem(row: Int, col: Int) {
-        if (movesLeft <= 0 || isLevelCompleted || isAnimating) {
+        if (movesLeft <= 0 || isLevelCompleted || isAnimating || isLevelFailed) {
             return
         }
 
@@ -656,17 +673,18 @@ class GamePlay(
 
             delay(250)
 
-
             boardState = originalBoard
 
         } else {
 
             println("MATCHES FOUND")
 
+            movesLeft--
+
             resolveMatches()
         }
-
         swappingGems = null
+        checkLevelFailed()
         isAnimating = false
     }
 
@@ -769,6 +787,8 @@ class GamePlay(
         targetCount = 0
         collectedKeys = 0
         isLevelCompleted = false
+        isLevelFailed = false
+        isAnimating = false
         usedBomb = false
         usedDiamond = false
         usedPotion = false

@@ -72,6 +72,7 @@ import com.example.islandgame.ads.RewardedAdManager
 import com.example.islandgame.repository.KeyRepo
 import com.example.islandgame.sounds.MusicManager
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -122,6 +123,14 @@ fun GameScreen(
         label = "gemIdlePhase"
     )
 
+    var particlePositions by remember {
+        mutableStateOf<Set<Pair<Int, Int>>>(emptySet())
+    }
+
+    val particleProgress = remember {
+        Animatable(1f)
+    }
+
 
     LaunchedEffect(engine.collectedKeys) {
         while (processedKeys < engine.collectedKeys) {
@@ -166,6 +175,32 @@ fun GameScreen(
                         activity = activity,
                         musicManager = musicManager
                     )
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(engine) {
+        snapshotFlow {
+            engine.matchedGems.toSet()
+        }.collect { matched ->
+
+            if (matched.isNotEmpty()) {
+
+                particlePositions = matched
+
+                scope.launch {
+                    particleProgress.snapTo(0f)
+
+                    particleProgress.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(
+                            durationMillis = 420,
+                            easing = LinearEasing
+                        )
+                    )
+
+                    particlePositions = emptySet()
                 }
             }
         }
@@ -477,6 +512,84 @@ fun GameScreen(
                         )
                     }
                 }
+
+                if (particlePositions.isNotEmpty()) {
+
+                    Canvas(
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+
+                        val progress = particleProgress.value
+
+                        val particleColors = listOf(
+                            Color.White,
+                            Color(0xFFFFD54F),
+                            Color(0xFF80DEEA),
+                            Color(0xFFFFAB91)
+                        )
+
+                        particlePositions.forEach { (row, col) ->
+
+                            val centerX =
+                                col * cellStep.toPx() +
+                                        cellSize.toPx() / 2
+
+                            val centerY =
+                                row * cellStep.toPx() +
+                                        cellSize.toPx() / 2
+
+                            val center = Offset(centerX, centerY)
+
+                            repeat(8) { index ->
+
+                                val angle =
+                                    index * 0.7853982f +
+                                            (row + col) * 0.13f
+
+                                val distance =
+                                    28.dp.toPx() * progress
+
+                                val particleX =
+                                    kotlin.math.cos(angle) * distance
+
+                                val particleY =
+                                    kotlin.math.sin(angle) * distance
+
+                                val particlePosition = Offset(
+                                    center.x + particleX,
+                                    center.y + particleY
+                                )
+
+                                val alpha =
+                                    (1f - progress).coerceIn(0f, 1f)
+
+                                val particleSize =
+                                    (3.5f - progress * 1.5f).dp.toPx()
+
+                                // Particle trail
+                                drawLine(
+                                    color = particleColors[index % particleColors.size]
+                                        .copy(alpha = alpha * 0.6f),
+                                    start = Offset(
+                                        center.x + particleX * 0.65f,
+                                        center.y + particleY * 0.65f
+                                    ),
+                                    end = particlePosition,
+                                    strokeWidth = 1.5.dp.toPx()
+                                )
+
+                                // Particle itself
+                                drawCircle(
+                                    color = particleColors[index % particleColors.size]
+                                        .copy(alpha = alpha),
+                                    radius = particleSize,
+                                    center = particlePosition
+                                )
+                            }
+                        }
+                    }
+                }
+
                 engine.bombPosition?.let { (bombRow, bombCol) ->
 
                     if (!engine.usedBomb) {

@@ -522,50 +522,56 @@ class GamePlay(
             col = position.second
         )
     }
+
+
+    suspend fun swipeGem(
+        fromRow: Int,
+        fromCol: Int,
+        toRow: Int,
+        toCol: Int
+    ) {
+        if (isAnimating || movesLeft <= 0 || isLevelCompleted) return
+
+        // Swiping is only for normal gem swaps.
+        // Booster targeting will continue to use taps.
+        if (selectedBooster != null) return
+
+        val firstGem = Pair(fromRow, fromCol)
+        val secondGem = Pair(toRow, toCol)
+
+        if (!isAdjacent(firstGem, secondGem)) return
+
+        selectedGem = null
+        movesLeft--
+
+        swappingGems = Pair(firstGem, secondGem)
+
+        swapGems(firstGem, secondGem)
+    }
+
     suspend fun selectGem(row: Int, col: Int) {
-        if (movesLeft <= 0 || isLevelCompleted) {
+        if (movesLeft <= 0 || isLevelCompleted || isAnimating) {
             return
         }
 
-        when(selectedBooster){
-
+        when (selectedBooster) {
             Booster.BOMB -> {
-//                useBomb(row,col)
                 return
             }
 
             Booster.POTION -> {
-                usePotionAtPosition(row,col)
+                usePotionAtPosition(row, col)
                 return
             }
 
             Booster.DIAMOND -> {
-                useDiamondAtPosition(row,col)
+                useDiamondAtPosition(row, col)
                 return
             }
 
             null -> {
-
+                return
             }
-
-        }
-
-        val firstSelect = selectedGem
-
-        if (firstSelect == null) {
-            selectedGem = Pair(row, col)
-        } else {
-            if (isAdjacent(firstSelect, Pair(row, col))) {
-                movesLeft--
-
-                val secondSelect = Pair(row, col)
-
-                swappingGems = Pair(firstSelect, secondSelect)
-
-                swapGems(firstSelect, secondSelect)
-            }
-
-            selectedGem = null
         }
     }
 

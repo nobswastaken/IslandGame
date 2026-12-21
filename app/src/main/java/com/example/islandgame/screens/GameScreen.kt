@@ -67,6 +67,10 @@ import com.example.islandgame.ads.InterstitialAdManager
 import com.example.islandgame.ads.RewardedAdManager
 import com.example.islandgame.repository.KeyRepo
 import com.example.islandgame.sounds.MusicManager
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.abs
 
 @Composable
 fun GameScreen(
@@ -195,6 +199,10 @@ fun GameScreen(
             val cellSpacing = 4.dp
             val cellStep = cellSize + cellSpacing
 
+            val cellStepPx = with(LocalDensity.current) {
+                cellStep.toPx()
+            }
+
             Box(
                 modifier = Modifier
                     .size(
@@ -210,6 +218,56 @@ fun GameScreen(
                         shape = RoundedCornerShape(16.dp)
                     )
                     .padding(8.dp)
+                    .pointerInput(engine) {
+                        var dragStart = Offset.Zero
+                        var dragTotal = Offset.Zero
+
+                        detectDragGestures(
+                            onDragStart = { offset ->
+                                dragStart = offset
+                                dragTotal = Offset.Zero
+                            },
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                dragTotal += dragAmount
+                            },
+                            onDragEnd = {
+                                val fromCol = (dragStart.x / cellStepPx).toInt()
+                                val fromRow = (dragStart.y / cellStepPx).toInt()
+
+                                if (
+                                    fromRow in 0 until engine.rows &&
+                                    fromCol in 0 until engine.columns
+                                ) {
+                                    val toRow: Int
+                                    val toCol: Int
+
+                                    if (abs(dragTotal.x) > abs(dragTotal.y)) {
+                                        toRow = fromRow
+                                        toCol = fromCol + if (dragTotal.x > 0) 1 else -1
+                                    } else {
+                                        toCol = fromCol
+                                        toRow = fromRow + if (dragTotal.y > 0) 1 else -1
+                                    }
+
+                                    if (
+                                        toRow in 0 until engine.rows &&
+                                        toCol in 0 until engine.columns &&
+                                        dragTotal != Offset.Zero
+                                    ) {
+                                        scope.launch {
+                                            engine.swipeGem(
+                                                fromRow = fromRow,
+                                                fromCol = fromCol,
+                                                toRow = toRow,
+                                                toCol = toCol
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    }
             ) {
 
 
